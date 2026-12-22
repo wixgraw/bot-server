@@ -2,120 +2,246 @@ const {
   SlashCommandBuilder,
   EmbedBuilder,
   PermissionFlagsBits,
+  ChannelType,
 } = require('discord.js');
 
 const BLUE_ACCENT = 0x2563eb;
 
-function buildRoleInfoEmbeds() {
-  const sections = [
-    // 1. Header & Roles Staff
-    [
-      '# WIXGRAW — Role Hierarchy & Information',
-      '*#ForgeYourLegacy*',
-      '---',
-      '## 🛡️ WIXGRAW — Roles Staff',
-      '* **`@Ketua` — Founder / Owner Server WIXGRAW**',
-      '  Pemegang wewenang tertinggi, penentu arah kebijakan utama, serta penanggung jawab penuh keberlangsungan server WIXGRAW.',
-      '* **`@Admin` — Administrator WIXGRAW**',
-      '  Membantu Ketua dalam pengelolaan server, mengawasi koordinasi kinerja tim staff, dan memastikan komunitas berjalan sesuai standar.',
-      '* **`@Developer` — Technical Development**',
-      '  Mengembangkan dan memelihara bot, website resmi, serta memastikan seluruh layanan teknis server berjalan optimal.',
-      '* **`@Financial Officer` — Financial Management**',
-      '  Mengelola pencatatan pemasukan/pengeluaran keuangan server serta memantau alokasi dana untuk event dan pengembangan komunitas.',
-      '* **`@Moderator` — Community Moderator**',
-      '  Menjaga ketertiban server, menangani laporan pelanggaran, serta memastikan seluruh member dapat berinteraksi dengan nyaman.',
-      '* **`@Creative Team` — Creative & Branding**',
-      '  Mengembangkan aset visual, desain, publikasi informasi, serta menjaga konsistensi identitas dan citra WIXGRAW.',
-      '* **`@Event Organizer` — Event Management**',
-      '  Merancang dan menyelenggarakan kegiatan maupun turnamen rutin untuk meningkatkan keaktifan komunitas.',
-      '* **`@Developers Minecraft` — Minecraft Server Management**',
-      '  Mengelola server Minecraft WIXGRAW, pengembangan map, konfigurasi teknis, serta pengalaman bermain komunitas.',
-      '* **`@Host/MC` — Event Host**',
-      '  Memandu jalannya acara agar terstruktur, interaktif, dan membangun komunikasi yang baik dengan peserta.',
-      '* **`@WARDEN` — Probationary Staff**',
-      '  Kandidat staff dalam masa uji coba (*trial*) yang membantu tugas gabungan Moderator, Event Organizer, dan Creative Team.',
-    ].join('\n'),
+function normalizeName(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
 
-    // 2. Donation Roles
-    [
-      '## 💎 WIXGRAW — Donation Roles',
-      '* **`@Sultan` / `@Crazy Rich` / `@Socialite` — Donatur WIXGRAW**',
-      '  **Requirement:** Melakukan donasi untuk mendukung perkembangan server WIXGRAW *(info lengkap di `#info-donation`)*.',
-      '* **`@Sponsorship` — Sponsor Resmi WIXGRAW**',
-      '  **Requirement:** Menjadi sponsor resmi yang mendukung event, hadiah turnamen, atau kebutuhan operasional komunitas.',
-      '* **`@Jockie Holder` — Pemegang Bot Jockie Music**',
-      '  **Requirement:** Melakukan donasi sewa akses kepemilikan bot Jockie Music premium di WIXGRAW *(info lengkap di `#order-jockie`)*.',
-      '  **Benefit:** Hak penuh mengelola penggunaan bot Jockie Music premium yang disewa.',
-    ].join('\n'),
+function findBestMatch(items, targetName) {
+  const lower = targetName.toLowerCase();
+  const norm = normalizeName(targetName);
 
-    // 3. Supporter Roles
-    [
-      '## 🚀 WIXGRAW — Supporter Roles',
-      '* **`@Wixgraw Booster` — Server Booster**',
-      '  **Requirement:** Melakukan *Server Boost* pada server WIXGRAW *(aktif selama status boost berjalan)*.',
-      '  **Benefit:** Akses Lounge Voice khusus, akses channel `#media`, `#fan-art`, `#meme`, serta hak memilih custom role booster.',
-      '* **`@Veteran` — Sesepuh WIXGRAW**',
-      '  **Requirement:** Memiliki role `@Active Member`, bergabung minimal **1 tahun**, dan memenuhi salah satu syarat: total voice minimal **1.000 jam** ATAU akumulasi **10.000+ pesan chat**.',
-      '* **`@Fams` — Supporter Tingkat 3**',
-      '  **Requirement:** Memiliki role `@Active Member`, `@Supporter`, `@Verified`, dan `@Satpam Wixgraw`; bergabung minimal **6 bulan**; konsisten menjaga kenyamanan server serta mendapat kepercayaan penuh dari jajaran Staff.',
-      '* **`@Verified` — Supporter Tingkat 2**',
-      '  **Requirement:** Memiliki role `@Active Member`, `@Supporter`, dan `@Satpam Wixgraw`; bergabung minimal **3 bulan**; aktif membantu member di text/voice channel serta dipercaya Staff.',
-      '* **`@Supporter` — Supporter Tingkat 1**',
-      '  **Requirement:** Memiliki role `@Active Member`, bergabung minimal **2 minggu**, memasang link `https://discord.gg/wixgraw` di bio profil utama selama **14 hari berturut-turut** (profil tidak boleh *private*), serta memasang **Server Tag WIXGRAW**.',
-      '  **Benefit:** Akses Lounge Voice khusus dan status Supporter selama link & tag tetap terpasang.',
-    ].join('\n'),
+  // 1. Cocok persis (abaikan huruf besar/kecil)
+  const exact = items.find((item) => item.name.toLowerCase() === lower);
+  if (exact) return exact;
 
-    // 4. Achievement Roles
-    [
-      '## 🏆 WIXGRAW — Achievement Roles',
-      '* **`@Member Of The Month`**',
-      '  **Requirement:** Penghargaan bulanan khusus peringkat **1, 2, dan 3** di leaderboard *(direset setiap bulan)*.',
-      '  🎙️ **Kategori Voice:** 1 poin setiap 5 menit di voice channel (maks. 120 poin/hari).',
-      '  📨 **Kategori Chat:** 2 poin setiap pesan di general chat (maks. 200 poin/hari).',
-      '* **`@Grand Champion` — Pemenang Tournament**',
-      '  **Requirement:** Berhasil meraih **Juara 1** dalam event atau turnamen resmi server WIXGRAW.',
-      '* **`@Rising Star` — Penggemar Event/Tournament Aktif**',
-      '  **Requirement:** Naik ke stage saat acara berlangsung, mengikuti minimal **3 event/turnamen resmi**, dan berpartisipasi aktif.',
-      '* **`@Satpam Wixgraw` — Penjaga Ketertiban (Helper)**',
-      '  **Requirement:** Memiliki role `@Active Member`, melaporkan minimal **5 pelanggaran valid** disertai bukti di `#report`, bersih dari pelanggaran dalam 1 bulan terakhir, dan lolos **voting pemilihan**.',
-      '* **`@WIXGRAW . CO` — Tag Holder Server WIXGRAW**',
-      '  **Requirement:** Memasang **Server Tag WIXGRAW** di profil utama *(terpasang dan terlepas otomatis mengikuti status tag)*.',
-      '* **`@Couple Goals` — Apresiasi Pasangan di WIXGRAW**',
-      '  **Requirement:** Voice berdua (`2/2`) selama **24 jam** tanpa member lain masuk (bot tidak dihitung), wajib berinteraksi aktif (bukan AFK), pasangan lawan jenis (wanita wajib memiliki role `@Real Woman`), dan masing-masing memiliki **1.000+ pesan chat**.',
-    ].join('\n'),
+  // 2. Cocok setelah buang simbol/spasi/emoji
+  const normExact = items.find((item) => normalizeName(item.name) === norm);
+  if (normExact) return normExact;
 
-    // 5. Event Roles
-    [
-      '## 🎉 WIXGRAW — Event Roles',
-      '* **`@WIXGRAW 1st Anniversary`** — Role eksklusif yang hanya bisa didapatkan melalui perayaan ulang tahun ke-1 WIXGRAW.',
-      '* **`@Beta Tester Minecraft WIXGRAW`** — Role eksklusif bagi peserta uji coba (*Beta Tester*) server Minecraft WIXGRAW.',
-      '* **`@Talent Wixgraw`** — Diberikan kepada member yang berpartisipasi sebagai kontestan/peserta pada event resmi WIXGRAW.',
-    ].join('\n'),
+  // 3. Cocok sebagian (pilih nama paling pendek agar akurat)
+  if (!norm) return null;
+  const partials = items
+    .filter((item) => normalizeName(item.name).includes(norm))
+    .sort((a, b) => a.name.length - b.name.length);
 
-    // 6. Level Roles & Panduan Leveling
-    [
-      '## 📈 WIXGRAW — Level Roles',
-      '* **`@Zenith` —〔 Level 5 – 12 〕:** *Use External Emoji*, *Use External Sticker*.',
-      '* **`@Almighty` —〔 Level 13 – 22 〕:** Semua benefit Zenith + *Add Reactions*.',
-      '* **`@Active Member` —〔 Level 15 〕:** Role tanda keaktifan yang menjadi syarat awal pengambilan role eksklusif WIXGRAW.',
-      '* **`@Archangel` —〔 Level 23 – 34 〕:** Semua benefit Almighty + akses channel `#media`, `#fan-art`, dan `#meme`.',
-      '* **`@Seraphim` —〔 Level 35 – 49 〕:** Semua benefit Archangel + *Use Soundboard* dan *Embed Links*.',
-      '* **`@Fallen Angel` —〔 Level 50 – 76 〕:** Semua benefit Seraphim + *Bypass Slowmode* di `#general-chat`.',
-      '* **`@Super Human` —〔 Level 77 – 98 〕:** Semua benefit Fallen Angel + *Change Nickname* untuk diri sendiri (dilarang menyamar sebagai member/staff lain).',
-      '* **`@God Human` —〔 Level 99+ 〕:** Semua benefit Super Human + izin mention `@everyone`, `@here`, dan role *(dilarang abuse/spam berlebihan)*.',
-      '---',
-      '> **Panduan Sistem Leveling:**',
-      '> • **Cara Naik Level:** Aktif berdiskusi di `#general-chat`, mengobrol di voice channel, atau bermain bot OwO.',
-      '> • **Cek Level & Peringkat:** Ketik `/level` di `#level-up`. Top 10 member aktif diumumkan setiap bulan di `#leaderboard`.',
-      '> • **Nonaktifkan XP:** Ambil role `@NO EXP` di `#select-roles` jika tidak ingin mengikuti sistem leveling.',
-      '',
-      '**WIXGRAW - #ForgeYourLegacy**',
-    ].join('\n'),
+  return partials[0] || null;
+}
+
+function createTagResolvers(guild) {
+  const allRoles = [...guild.roles.cache.values()].filter(
+    (role) => role.id !== guild.id
+  );
+  const textChannels = [...guild.channels.cache.values()].filter(
+    (ch) =>
+      ch.type === ChannelType.GuildText ||
+      ch.type === ChannelType.GuildAnnouncement ||
+      ch.type === ChannelType.GuildForum
+  );
+  const otherChannels = [...guild.channels.cache.values()].filter(
+    (ch) =>
+      ch.type !== ChannelType.GuildCategory &&
+      !textChannels.includes(ch)
+  );
+
+  const missingRoles = new Set();
+  const missingChannels = new Set();
+
+  function r(roleName) {
+    const found = findBestMatch(allRoles, roleName);
+    if (!found) {
+      missingRoles.add(roleName);
+      return `@${roleName}`;
+    }
+    return `<@&${found.id}>`;
+  }
+
+  function c(channelName) {
+    const found =
+      findBestMatch(textChannels, channelName) ||
+      findBestMatch(otherChannels, channelName);
+    if (!found) {
+      missingChannels.add(channelName);
+      return `#${channelName}`;
+    }
+    return `<#${found.id}>`;
+  }
+
+  return { r, c, missingRoles, missingChannels };
+}
+
+function buildRoleInfoEmbeds(r, c) {
+  const cards = [
+    {
+      title: 'Role Hierarchy & Information',
+      description:
+        'Daftar lengkap hirarki, syarat, dan benefit role di server **WIXGRAW**.',
+    },
+    {
+      title: '🛡️ Roles Staff',
+      description: [
+        `${r('Sole Proprietor')} **(Founder / Owner)**`,
+        'Pemegang wewenang tertinggi, penentu arah kebijakan utama, serta penanggung jawab penuh keberlangsungan server WIXGRAW.',
+        '',
+        `${r('Admin')} **(Administrator)**`,
+        'Membantu Ketua dalam pengelolaan server, mengawasi koordinasi kinerja tim staff, dan memastikan komunitas berjalan sesuai standar.',
+        '',
+        `${r('Developer')} **(Technical Development)**`,
+        'Mengembangkan dan memelihara bot, website resmi, serta memastikan seluruh layanan teknis server berjalan optimal.',
+        '',
+        `${r('Financial Officer')} **(Financial Management)**`,
+        'Mengelola pencatatan pemasukan dan pengeluaran keuangan server serta memantau alokasi dana untuk event dan pengembangan komunitas.',
+        '',
+        `${r('Moderator')} **(Community Moderator)**`,
+        'Menjaga ketertiban server, menangani laporan pelanggaran, serta memastikan seluruh member dapat berinteraksi dengan nyaman.',
+        '',
+        `${r('Creative Team')} **(Creative & Branding)**`,
+        'Mengembangkan aset visual, desain, publikasi informasi, serta menjaga konsistensi identitas dan citra WIXGRAW.',
+        '',
+        `${r('Event Organizer')} **(Event Management)**`,
+        'Merancang dan menyelenggarakan kegiatan maupun turnamen rutin untuk meningkatkan keaktifan komunitas.',
+        '',
+        `${r('Games Developers')} **(Game Server Management)**`,
+        'Mengelola server game WIXGRAW, pengembangan, konfigurasi teknis, serta pengalaman bermain komunitas.',
+        '',
+        `${r('Host/MC')} **(Event Host)**`,
+        'Memandu jalannya acara agar terstruktur, interaktif, dan membangun komunikasi yang baik dengan peserta.',
+        '',
+        `${r('WARDEN')} **(Probationary Staff)**`,
+        'Kandidat staff dalam masa uji coba (*trial*) yang membantu tugas gabungan Moderator, Event Organizer, dan Creative Team.',
+        '',
+        `${r('Staff Boys')} **(Tim Operasional)**`,
+        `Mengelola operasional harian server mulai dari moderasi, tiket, keamanan, hingga event, serta membantu alur verifikasi perempuan dengan mengarahkan peserta ke ${r('Staff Girls')} tanpa menangani sesi pribadinya.`,
+        '',
+        `${r('Staff Girls')} **(Tim Operasional & Verifikasi Perempuan)**`,
+        `Mengelola operasional harian server mulai dari moderasi, tiket, hingga event, serta menangani langsung proses verifikasi member perempuan untuk role ${r('Real Woman')} dengan menjaga privasi.`,
+      ].join('\n'),
+    },
+    {
+      title: '💎 Donation Roles',
+      description: [
+        `${r('Sultan')} / ${r('Crazy Rich')} / ${r('Socialite')} **(Donatur WIXGRAW)**`,
+        `**Syarat:** Melakukan donasi untuk mendukung perkembangan server WIXGRAW (info lengkap di ${c('info-donation')}).`,
+        '',
+        `${r('Sponsorship')} **(Sponsor Resmi)**`,
+        '**Syarat:** Menjadi sponsor resmi yang mendukung event, hadiah turnamen, atau kebutuhan operasional komunitas.',
+        '',
+        `${r('Jockie Holder')} **(Pemegang Bot Jockie Music)**`,
+        `**Syarat:** Melakukan donasi sewa akses kepemilikan bot Jockie Music premium di WIXGRAW (info lengkap di ${c('order-jockie')}).`,
+        '**Benefit:** Hak penuh mengelola penggunaan bot Jockie Music premium yang disewa.',
+      ].join('\n'),
+    },
+    {
+      title: '🚀 Supporter Roles',
+      description: [
+        `${r('Wixgraw Booster')} **(Server Booster)**`,
+        '**Syarat:** Melakukan *Server Boost* pada server WIXGRAW (aktif selama status boost berjalan).',
+        `**Benefit:** Akses Lounge Voice khusus, akses channel ${c('media')}, ${c('fan-art')}, ${c('meme')}, serta hak memilih custom role booster.`,
+        '',
+        `${r('Veteran')} **(Sesepuh WIXGRAW)**`,
+        `**Syarat:** Memiliki role ${r('Active Member')}, bergabung minimal **1 tahun**, dan memenuhi salah satu syarat: total voice minimal **1.000 jam** atau akumulasi **10.000+ pesan chat**.`,
+        '',
+        `${r('Fams')} **(Supporter Tingkat 3)**`,
+        `**Syarat:** Memiliki role ${r('Active Member')}, ${r('Supporter')}, ${r('Verified')}, dan ${r('Satpam Wixgraw')}; bergabung minimal **6 bulan**; konsisten menjaga kenyamanan server serta mendapat kepercayaan penuh dari jajaran Staff.`,
+        '',
+        `${r('Verified')} **(Supporter Tingkat 2)**`,
+        `**Syarat:** Memiliki role ${r('Active Member')}, ${r('Supporter')}, dan ${r('Satpam Wixgraw')}; bergabung minimal **3 bulan**; aktif membantu member di text/voice channel serta dipercaya Staff.`,
+        '',
+        `${r('Supporter')} **(Supporter Tingkat 1)**`,
+        `**Syarat:** Memiliki role ${r('Active Member')}, bergabung minimal **2 minggu**, memasang link https://discord.gg/wixgraw di bio profil utama selama **14 hari berturut-turut** (profil tidak boleh *private*), serta memasang **Server Tag WIXGRAW**.`,
+        '**Benefit:** Akses Lounge Voice khusus dan status Supporter selama link dan tag tetap terpasang.',
+      ].join('\n'),
+    },
+    {
+      title: '🏆 Achievement Roles',
+      description: [
+        `${r('Member Of The Month')}`,
+        '**Syarat:** Penghargaan bulanan khusus peringkat **1, 2, dan 3** di leaderboard (direset setiap bulan).',
+        '🎙️ **Kategori Voice:** 1 poin setiap 5 menit di voice channel (maks. 120 poin/hari).',
+        '📨 **Kategori Chat:** 2 poin setiap pesan di general chat (maks. 200 poin/hari).',
+        '',
+        `${r('Grand Champion')} **(Pemenang Tournament)**`,
+        '**Syarat:** Berhasil meraih **Juara 1** dalam event atau turnamen resmi server WIXGRAW.',
+        '',
+        `${r('Rising Star')} **(Penggemar Event/Tournament Aktif)**`,
+        '**Syarat:** Naik ke stage saat acara berlangsung, mengikuti minimal **3 event/turnamen resmi**, dan berpartisipasi aktif.',
+        '',
+        `${r('Satpam Wixgraw')} **(Penjaga Ketertiban / Helper)**`,
+        `**Syarat:** Memiliki role ${r('Active Member')}, melaporkan minimal **5 pelanggaran valid** disertai bukti di ${c('report')}, bersih dari pelanggaran dalam 1 bulan terakhir, dan lolos **voting pemilihan**.`,
+        '',
+        `${r('WIXGRAW . CO')} **(Tag Holder Server WIXGRAW)**`,
+        '**Syarat:** Memasang **Server Tag WIXGRAW** di profil utama (terpasang dan terlepas otomatis mengikuti status tag).',
+        '',
+        `${r('Couple Goals')} **(Apresiasi Pasangan)**`,
+        `**Syarat:** Voice berdua (\`2/2\`) selama **24 jam** tanpa member lain masuk (bot tidak dihitung), wajib berinteraksi aktif (bukan AFK), pasangan lawan jenis (wanita wajib memiliki role ${r('Real Woman')}), dan masing-masing memiliki **1.000+ pesan chat**.`,
+      ].join('\n'),
+    },
+    {
+      title: '🎉 Event Roles',
+      description: [
+        `${r('WIXGRAW 1st Anniversary')}`,
+        'Role eksklusif yang hanya bisa didapatkan melalui perayaan ulang tahun ke-1 WIXGRAW.',
+        '',
+        `${r('Beta Tester Game')}`,
+        'Role eksklusif bagi peserta uji coba (*Beta Tester*) server game.',
+        '',
+        `${r('Talent Wixgraw')}`,
+        'Diberikan kepada member yang berpartisipasi sebagai kontestan/peserta pada event resmi WIXGRAW.',
+      ].join('\n'),
+    },
+    {
+      title: '📈 Level Roles',
+      description: [
+        `${r('Zenith')} \`Level 5-12\``,
+        'Use External Emoji, Use External Sticker.',
+        '',
+        `${r('Almighty')} \`Level 13-22\``,
+        'Semua benefit Zenith + Add Reactions.',
+        '',
+        `${r('Active Member')} \`Level 15\``,
+        'Role tanda keaktifan yang menjadi syarat awal pengambilan role eksklusif WIXGRAW.',
+        '',
+        `${r('Archangel')} \`Level 23-34\``,
+        `Semua benefit Almighty + akses channel ${c('media')}, ${c('fan-art')}, dan ${c('meme')}.`,
+        '',
+        `${r('Seraphim')} \`Level 35-49\``,
+        'Semua benefit Archangel + Use Soundboard dan Embed Links.',
+        '',
+        `${r('Fallen Angel')} \`Level 50-76\``,
+        `Semua benefit Seraphim + Bypass Slowmode di ${c('general-chat')}.`,
+        '',
+        `${r('Super Human')} \`Level 77-98\``,
+        'Semua benefit Fallen Angel + Change Nickname untuk diri sendiri (dilarang menyamar sebagai member/staff lain).',
+        '',
+        `${r('God Human')} \`Level 99+\``,
+        'Semua benefit Super Human + izin mention `@everyone`, `@here`, dan role (dilarang abuse/spam berlebihan).',
+        '',
+        '**Panduan Sistem Leveling**',
+        `• **Cara Naik Level:** Aktif berdiskusi di ${c('general-chat')}, mengobrol di voice channel, atau bermain bot OwO.`,
+        `• **Cek Level & Peringkat:** Ketik \`/level\` di ${c('level-up')}. Top 10 member aktif diumumkan setiap bulan di ${c('leaderboard')}.`,
+      ].join('\n'),
+      footer: 'WIXGRAW Community',
+    },
   ];
 
-  return sections.map((text) =>
-    new EmbedBuilder().setColor(BLUE_ACCENT).setDescription(text)
-  );
+  return cards.map((card) => {
+    const embed = new EmbedBuilder()
+      .setColor(BLUE_ACCENT)
+      .setTitle(card.title)
+      .setDescription(card.description);
+
+    if (card.footer) {
+      embed.setFooter({ text: card.footer });
+    }
+
+    return embed;
+  });
 }
 
 async function sendEmbedBatches(channel, embeds) {
@@ -123,18 +249,29 @@ async function sendEmbedBatches(channel, embeds) {
   let charCount = 0;
 
   for (const embed of embeds) {
-    const len = embed.data.description?.length || 0;
+    const len =
+      (embed.data.title?.length || 0) +
+      (embed.data.description?.length || 0) +
+      (embed.data.footer?.text?.length || 0);
+
     if (batch.length >= 8 || charCount + len > 5000) {
-      await channel.send({ embeds: batch });
+      await channel.send({
+        embeds: batch,
+        allowedMentions: { parse: [] },
+      });
       batch = [];
       charCount = 0;
     }
+
     batch.push(embed);
     charCount += len;
   }
 
   if (batch.length > 0) {
-    await channel.send({ embeds: batch });
+    await channel.send({
+      embeds: batch,
+      allowedMentions: { parse: [] },
+    });
   }
 }
 
@@ -145,12 +282,38 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
   async execute(interaction) {
-    await interaction.reply({
-      content: 'Sedang mengirim informasi Hirarki Role WIXGRAW...',
-      flags: 64,
-    });
+    await interaction.deferReply({ flags: 64 });
 
-    const embeds = buildRoleInfoEmbeds();
+    // Ambil data role & channel terbaru dari server agar tag selalu akurat
+    await interaction.guild.roles.fetch();
+    await interaction.guild.channels.fetch();
+
+    const { r, c, missingRoles, missingChannels } = createTagResolvers(
+      interaction.guild
+    );
+    const embeds = buildRoleInfoEmbeds(r, c);
     await sendEmbedBatches(interaction.channel, embeds);
+
+    const warnings = [];
+    if (missingRoles.size > 0) {
+      warnings.push(`• Role belum ketemu: ${[...missingRoles].join(', ')}`);
+    }
+    if (missingChannels.size > 0) {
+      warnings.push(
+        `• Channel belum ketemu: ${[...missingChannels].join(', ')}`
+      );
+    }
+
+    if (warnings.length > 0) {
+      console.warn('[ROLEINFO] Ada tag yang belum cocok:\n' + warnings.join('\n'));
+      await interaction.editReply({
+        content: `Informasi role terkirim, tapi beberapa nama belum ketemu otomatis di server:\n${warnings.join('\n')}`,
+      });
+    } else {
+      await interaction.editReply({
+        content:
+          'Semua informasi Hirarki Role WIXGRAW berhasil dikirim dengan tag role dan channel aktif.',
+      });
+    }
   },
 };
